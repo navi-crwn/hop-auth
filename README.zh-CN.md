@@ -11,7 +11,7 @@ hub 本身只使用 `ApiToken` 模型和中间件别名。SSO 路由供使用 HO
 - 三条用于登录往返的路由：start、callback 和 logout。
 - `Hop\Auth\Ticket`，用于校验以 HMAC-SHA256 签名的票据。它检查签名、受众（即本应用）、过期时间以及应用发出的 `state`。密钥轮换期间也接受上一个密钥。
 - `hop.auth` 中间件：与 Laravel 的 `auth` 类似，但访客会被引导到 hub，而不是本地登录页。
-- `hop.token` 中间件：来自共享 `api_tokens` 表的 Bearer API 令牌，支持作用域、过期时间以及每个令牌的每小时速率限制。
+- `hop.token` 中间件：来自共享 `api_tokens` 表的 Bearer API 密钥，支持作用域、过期时间以及按账号计算的速率限制。
 - 链式退出登录，只跟随指向受信任主机的链接。
 - hub 账号事件的接收端（`POST /hop/events`）：签名校验、只能使用一次的事件 id，以及供应用使用的钩子。在 hub 退出登录、管理员结束会话、账号被停用或删除，都会通过这条路径送达应用，即使事件发生时应用处于停机状态。
 
@@ -34,7 +34,7 @@ hub 本身只使用 `ApiToken` 模型和中间件别名。SSO 路由供使用 HO
     }
 ],
 "require": {
-    "hop/auth": "^0.2.0"
+    "hop/auth": "^0.3.0"
 }
 ```
 
@@ -69,6 +69,11 @@ HOP_SSO_SECRET=at-least-32-characters-shared-with-the-hub
 | `HOP_TRUSTED_HOSTS` | 生产环境的家族主机 | 链式退出登录可以重定向到的主机。见下文。 |
 | `HOP_RECHECK` | `true` | 页面加载时的静默账号复核(`false` 关闭)。见下文。 |
 | `HOP_RECHECK_MAX_AGE` | `300` | hub 最近一次确认后,会话被视为“新鲜”的秒数。`0` 关闭复核。 |
+| `HOP_API_MAX_KEYS` | `10` | 一个人同时可拥有的密钥数。已过期的密钥和应用为自己创建的密钥不计入。由中枢检查。 |
+| `HOP_API_PER_MINUTE` | `60` | 每个账号在本应用中每分钟的请求数，所有密钥合计。 |
+| `HOP_API_PER_HOUR` | `600` | 同上，按小时计。 |
+| `HOP_API_WRITES_PER_MINUTE` | `30` | 每分钟的写入请求数（除 `GET` 和 `HEAD` 之外）。它们也计入请求数。 |
+| `HOP_API_WRITES_PER_HOUR` | `300` | 同上，按小时计。 |
 
 其余选项没有对应的环境变量。如需修改，请发布配置文件：
 
@@ -80,7 +85,7 @@ php artisan vendor:publish --tag=hop-auth-config
 | --- | --- | --- |
 | `leeway` | `30` | 检查票据的 `exp` 和 `iat` 时容许的时钟偏差（秒）。 |
 | `home` | `/dashboard` | 应用未指定页面时，登录后跳转的位置。 |
-| `api_rate_limit` | `100` | 没有自身限制的 API 令牌每小时可发出的请求数。 |
+| `api.new_keys_per_hour`, `api.refused_per_minute` | `10`, `30` | 每个账号每小时可新建的密钥数（由中枢检查），以及每个 IP 地址每分钟使用缺失、未知或过期密钥的请求数。 |
 | `events.hub_app`, `events.max_age`, `events.seen_ttl` | `helink`, `120`, `172800` | 账号事件：hub 签名时使用的应用 slug、容许的时钟差（秒；每个 nonce 在该值两倍的时间内只能使用一次），以及事件 id 被记住的时长。 |
 | `routes.events` | `null` | 账号事件接收端的路径。默认关闭；见下文。 |
 | `routes.start`, `routes.callback`, `routes.logout` | `/auth/sso`, `/auth/sso/callback`, `/auth/sso/logout` | 路由路径。把 `routes.start` 设为 `null` 可跳过本包的路由，改为注册你自己的路由。 |
@@ -117,17 +122,24 @@ Route::middleware('hop.token:link:create')->post('/api/links', StoreLinkControll
 | --- | --- |
 | 401 | 缺少请求头或格式错误、令牌未知或令牌已过期。 |
 | 403 | 账号已停用，或令牌缺少所需的作用域。 |
-| 429 | 令牌的每小时限额已用完。 |
+| 429 | 账号的额度已用完，或该地址发送了过多没有有效密钥的请求。 |
 
 成功时，请求带有 `api_user` 和 `api_token` 属性，`$request->user()` 返回令牌的所有者。
 
-不带作用域的 `hop.token` 只检查令牌是否有效。`hop.token:link:create` 还要求 `link:create` 作用域。没有作用域的令牌（null 或空列表）可以做任何事。否则，`can()` 接受精确匹配、`link:*` 这样的前缀通配符，或 `*`。家族定义的作用域在 `ApiToken::SCOPES` 中：`link:read`、`link:create`、`link:write`、`bio:read`、`bio:write`、`pixel:read` 和 `pixel:write`。HOP 中枢在创建新令牌时只提供 `link:*` 作用域（中枢令牌用于 LinkHop），并拒绝带有 `pixel:*` 作用域的新令牌，因为 PixelHop 自己签发密钥。`bio:*` 作用域在列表中，但表单不提供。以前带 `pixel:*` 作用域创建的令牌仍然有效，但该作用域已不起任何作用：PixelHop 只接受自己的 `ph_` 密钥，不接受中枢令牌。
+不带作用域的 `hop.token` 只检查密钥是否有效。`hop.token:link:create` 还要求 `link:create` 作用域，`hop.token:link:write,link:delete` 则要求两者之一。`can()` 接受作用域本身、`link:*` 这样的前缀通配符，或 `*`。`pixel:write` 包含 `pixel:upload`。在作用域出现之前创建的无作用域密钥可以做任何事，但需要 `pixel:*` 作用域的操作除外，这类作用域必须明确列出。家族定义的作用域在 `ApiToken::SCOPES` 中。密钥在中枢创建，至少要选择一个作用域。
+
+`ApiToken::activeKeys($userId)` 查询计入 `api.max_keys` 的密钥。应用为自己创建密钥时要传入自己的 slug，例如 `ApiToken::generate($userId, 'BioHop', scopes: ['link:create'], service: 'biohop')`。slug 保存在 `api_tokens` 的 `service` 列中。该列由中枢的迁移添加，缺少该列时本包也能工作。
 
 ### API 令牌速率限制
 
-每个令牌每小时可以发出 `rate_limit` 个请求。`rate_limit` 为空或不大于零的令牌使用 `hop-auth.api_rate_limit`（默认 100）。时间窗口从令牌的第一个请求开始，一小时后结束。计数器保存在速率限制器的缓存存储中，并且先递增再与限额比较，因此并行请求无法同时全部通过。
+限制属于账号。账号的所有密钥在每个应用中共用一份额度：
 
-被拒绝的请求会收到 `429`，响应体中带有 `retry_after`，并带有对应的 `Retry-After` 请求头，两者都是距窗口结束的秒数。
+- 每分钟 60 个请求，每小时 600 个；
+- 每分钟 30 个写入请求，每小时 300 个，它们也计入请求数。
+
+每个应用在自己的缓存中计数。带有 `service` 的密钥有单独的额度，数值相同。`api_tokens` 中的 `rate_limit` 是仅针对该密钥的额外每小时上限，旧的默认值 100 表示没有额外上限。被拒绝的请求（401、403 或 429）不消耗额度。同一账号的请求在短暂的缓存锁下逐个计数，因此并行请求无法一起超过限额。如果 3 秒内拿不到锁，则不加锁计数。
+
+对有效密钥的每个响应都带有最接近用尽的时间窗口的 `RateLimit-Limit`、`RateLimit-Remaining` 和 `RateLimit-Reset`（秒），以及同样三项的 `X-RateLimit-*`，其中 `Reset` 是 Unix 时间。`429` 还会带上 `Retry-After` 以及响应体中的 `retry_after`，单位均为秒。使用缺失、未知或过期密钥的请求按 IP 地址计数，一分钟内超过 30 次后返回 `429`。来自同一地址的有效密钥仍可使用。
 
 ## 静默账号复核
 
@@ -159,14 +171,15 @@ HOP_TRUSTED_HOSTS=example.org,hub.example.org,link.example.org,bio.example.org
 
 ## 来自 hub 的账号事件
 
-当某个账号发生变化时，hub 会通知每个声明了 `events` 能力的应用：发送 `POST {app}/hop/events`，请求体为 `{id, type, at, data}`。它用应用的密钥签名请求（HOP App Protocol v1：请求头 `X-HOP-App: helink`、`X-HOP-Timestamp`、`X-HOP-Nonce`、`X-HOP-Signature`），如果响应不是 2xx，会以退避方式重试约十六个小时。事件类型：
+当某个账号发生变化时，hub 会通知每个声明了 `events` 能力的应用：发送 `POST {app}/hop/events`，请求体为 `{id, type, at, data}`。它用应用的密钥签名请求（HOP App Protocol v1：请求头 `X-HOP-App: helink`、`X-HOP-Timestamp`、`X-HOP-Nonce`、`X-HOP-Signature`），如果响应不是 2xx，会以退避方式重试约八个小时。事件类型：
 
 | 类型 | 发送时机 | 本包内置行为 |
 | --- | --- | --- |
-| `session.revoked` | 用户在 hub 退出登录，或管理员结束其会话 | 结束该账号在本应用的所有会话，并轮换其 `remember_token`。 |
+| `session.revoked` | 用户在 hub 退出登录，或管理员结束其会话 | 结束该账号在本应用的所有会话，并轮换其 `remember_token`。有两类会保留：hub 在发送事件之后确认过的会话（重发可能在几小时后才到），以及应用与 hub 共用会话表时 hub 自己的会话。 |
 | `account.deleted` | 账号被删除 | 结束该账号在本应用的所有会话。应用自己的数据请用你自己的处理器删除。 |
 | `account.status` | 状态变化（`data.status`：`active`、`suspended`） | 无。LinkHop 和 BioHop 已会在已停用账号的下一个请求时让其退出登录；如果你的应用需要更多处理，请添加处理器。 |
 | `profile.updated` | 资料变化 | 无。 |
+| `api_tokens.revoked` | 密钥在中枢被吊销，或账号被停用或删除（`data.token_hashes`；空列表表示所有密钥） | 无，因为本包读取共享表。该事件供缓存密钥的应用使用。 |
 
 `data.sub` 是共享 `users` 表中的账号 id。其他任何类型都会得到 200 `{handled: false}`，这样 hub 就不会重试本应用不认识的事件。
 
