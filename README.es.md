@@ -11,7 +11,7 @@ El hub solo usa el modelo `ApiToken` y los alias de middleware. Las rutas SSO so
 - Tres rutas para el ciclo de inicio de sesión: start, callback y logout.
 - `Hop\Auth\Ticket`, que verifica un ticket firmado con HMAC-SHA256. Comprueba la firma, la audiencia (esta app), la caducidad y el `state` que envió la app. Durante una rotación también se acepta el secreto anterior.
 - El middleware `hop.auth`: como `auth` de Laravel, pero un invitado pasa por el hub en lugar de ir a una página de login local.
-- El middleware `hop.token`: tokens de API bearer de la tabla compartida `api_tokens`, con scopes, caducidad y un límite de peticiones por hora para cada token.
+- El middleware `hop.token`: claves de API bearer de la tabla compartida `api_tokens`, con scopes, caducidad y un límite de peticiones por cuenta.
 - Un cierre de sesión encadenado que solo sigue enlaces a hosts de confianza.
 - Un receptor para los eventos de cuenta del hub (`POST /hop/events`): comprobación de firma, ids de evento de un solo uso y hooks para la app. Cerrar sesión en el hub, que un admin termine sesiones, una suspensión o un borrado llegan a la app por esta vía, aunque la app estuviera caída cuando ocurrió.
 
@@ -34,7 +34,7 @@ El paquete no está en Packagist. Añade el repositorio al `composer.json` de la
     }
 ],
 "require": {
-    "hop/auth": "^0.2.0"
+    "hop/auth": "^0.3.0"
 }
 ```
 
@@ -69,6 +69,11 @@ HOP_SSO_SECRET=at-least-32-characters-shared-with-the-hub
 | `HOP_TRUSTED_HOSTS` | los hosts de la familia en producción | Hosts a los que puede redirigir el cierre de sesión encadenado. Ver más abajo. |
 | `HOP_RECHECK` | `true` | Comprobación silenciosa de la cuenta al cargar páginas (`false` la desactiva). Ver más abajo. |
 | `HOP_RECHECK_MAX_AGE` | `300` | Segundos que una sesión cuenta como reciente desde que el hub la avaló por última vez. `0` desactiva la comprobación. |
+| `HOP_API_MAX_KEYS` | `10` | Claves que una persona puede tener a la vez. Las caducadas y las que una app creó para sí misma no cuentan. Lo comprueba el hub. |
+| `HOP_API_PER_MINUTE` | `60` | Peticiones por minuto y cuenta en esta app, con todas las claves juntas. |
+| `HOP_API_PER_HOUR` | `600` | Lo mismo por hora. |
+| `HOP_API_WRITES_PER_MINUTE` | `30` | Escrituras por minuto (todo menos `GET` y `HEAD`). También cuentan como peticiones. |
+| `HOP_API_WRITES_PER_HOUR` | `300` | Lo mismo por hora. |
 
 El resto de opciones no tiene variable de entorno. Publica el archivo de configuración para cambiarlas:
 
@@ -80,7 +85,7 @@ php artisan vendor:publish --tag=hop-auth-config
 | --- | --- | --- |
 | `leeway` | `30` | Segundos de desfase de reloj tolerados al comprobar `exp` e `iat` de un ticket. |
 | `home` | `/dashboard` | Adónde ir tras iniciar sesión cuando la app no pidió una página. |
-| `api_rate_limit` | `100` | Peticiones por hora para un token de API que no tiene límite propio. |
+| `api.new_keys_per_hour`, `api.refused_per_minute` | `10`, `30` | Claves nuevas por hora y cuenta (lo comprueba el hub), y peticiones con una clave ausente, desconocida o caducada por minuto y dirección IP. |
 | `events.hub_app`, `events.max_age`, `events.seen_ttl` | `helink`, `120`, `172800` | Eventos de cuenta: el slug de app con el que firma el hub, los segundos de diferencia de reloj tolerados (cada nonce vale una vez dentro del doble de este valor) y cuánto tiempo se recuerda un id de evento. |
 | `routes.events` | `null` | Ruta del receptor de eventos de cuenta. Desactivado por defecto; ver más abajo. |
 | `routes.start`, `routes.callback`, `routes.logout` | `/auth/sso`, `/auth/sso/callback`, `/auth/sso/logout` | Las rutas. Pon `routes.start` a `null` para omitir las rutas del paquete y registrar las tuyas. |
@@ -117,17 +122,24 @@ Un cliente envía `Authorization: Bearer hlk_…`. El paquete solo guarda el has
 | --- | --- |
 | 401 | Cabecera ausente o mal formada, token desconocido o token caducado. |
 | 403 | La cuenta está suspendida, o al token le falta el scope necesario. |
-| 429 | Se agotó el límite por hora del token. |
+| 429 | Se agotó el cupo de la cuenta, o esta dirección envió demasiadas peticiones sin una clave válida. |
 
 Si todo va bien, la petición lleva los atributos `api_user` y `api_token`, y `$request->user()` devuelve el propietario del token.
 
-`hop.token` sin scope solo comprueba que el token sea válido. `hop.token:link:create` además necesita el scope `link:create`. Un token sin scopes (null o una lista vacía) puede hacerlo todo. En otro caso, `can()` acepta una coincidencia exacta, un comodín de prefijo como `link:*`, o `*`. Los scopes que define la familia están en `ApiToken::SCOPES`: `link:read`, `link:create`, `link:write`, `bio:read`, `bio:write`, `pixel:read` y `pixel:write`. El hub de HOP solo ofrece los scopes `link:*` al crear un token nuevo (los tokens del hub son para LinkHop) y rechaza un token nuevo con un scope `pixel:*`, porque PixelHop emite sus propias claves. Los scopes `bio:*` figuran en la lista, pero el formulario no los ofrece. Un token creado antes con un scope `pixel:*` sigue siendo válido, pero ese scope ya no sirve de nada: PixelHop solo acepta sus propias claves `ph_`, nunca un token del hub.
+`hop.token` sin scope solo comprueba que la clave sea válida. `hop.token:link:create` además necesita el scope `link:create`, y `hop.token:link:write,link:delete` necesita uno de los dos. `can()` acepta el propio scope, un comodín de prefijo como `link:*`, o `*`. `pixel:write` incluye `pixel:upload`. Una clave sin scopes, creada antes de que existieran, puede hacerlo todo salvo lo que exige un scope `pixel:*`, que debe figurar por su nombre. Los scopes que define la familia están en `ApiToken::SCOPES`. Las claves se crean en el hub, que pide al menos un scope.
+
+`ApiToken::activeKeys($userId)` es la consulta de las claves que cuentan para `api.max_keys`. Una app que crea una clave para sí misma pasa su slug, por ejemplo `ApiToken::generate($userId, 'BioHop', scopes: ['link:create'], service: 'biohop')`. El slug se guarda en la columna `service` de `api_tokens`. La migración del hub añade esa columna, y el paquete también funciona mientras falta.
 
 ### Límite de peticiones de los tokens de API
 
-Cada token puede hacer `rate_limit` peticiones por hora. Un token cuyo `rate_limit` está vacío o no es mayor que cero recibe `hop-auth.api_rate_limit` (100 por defecto). La ventana empieza con la primera petición del token y termina una hora después. El contador vive en el almacén de caché del rate limiter y se incrementa antes de compararlo con el límite, así que las peticiones paralelas no pueden pasar todas a la vez.
+Los límites son de la cuenta. Todas sus claves comparten un cupo en cada app:
 
-Una petición rechazada recibe un `429` con `retry_after` en el cuerpo y una cabecera `Retry-After` equivalente, ambos en segundos hasta que termine la ventana.
+- 60 peticiones por minuto y 600 por hora;
+- 30 escrituras por minuto y 300 por hora, que también cuentan como peticiones.
+
+Cada app cuenta en su propia caché. Las claves con un `service` tienen un cupo propio con los mismos números. `rate_limit` en `api_tokens` es un límite por hora adicional solo para esa clave, y su antiguo valor por defecto, 100, significa que no tiene ninguno. Una petición rechazada (401, 403 o 429) no gasta nada. Las peticiones de una cuenta se cuentan de una en una, con un bloqueo breve en la caché, así que las peticiones paralelas no pueden superar el límite juntas. Si el bloqueo no se consigue en 3 segundos, la petición se cuenta sin él.
+
+Cada respuesta a una clave válida lleva `RateLimit-Limit`, `RateLimit-Remaining` y `RateLimit-Reset` (segundos) de la ventana más cercana a agotarse, y los mismos tres como `X-RateLimit-*`, donde `Reset` es una hora Unix. Un `429` añade `Retry-After` y `retry_after` en el cuerpo, ambos en segundos. Las peticiones con una clave ausente, desconocida o caducada se cuentan por dirección IP y reciben un `429` después de 30 en un minuto. Una clave válida desde esa dirección sigue funcionando.
 
 ## Comprobación silenciosa de la cuenta
 
@@ -167,6 +179,7 @@ El hub avisa a cada app que declara la capacidad `events` cuando algo le pasa a 
 | `account.deleted` | se borra la cuenta | Termina aquí todas las sesiones de esa cuenta. Borra los datos propios de la app con un handler tuyo. |
 | `account.status` | cambia el estado (`data.status`: `active`, `suspended`) | Nada. LinkHop y BioHop ya cierran la sesión de una cuenta suspendida en su siguiente petición; añade un handler si tu app necesita más. |
 | `profile.updated` | cambia el perfil | Nada. |
+| `api_tokens.revoked` | se revoca una clave en el hub, o se suspende o elimina la cuenta (`data.token_hashes`; una lista vacía significa todas las claves) | Nada, porque este paquete lee la tabla compartida. El evento es para las apps que guardan claves en caché. |
 
 `data.sub` es el id de la cuenta en la tabla compartida `users`. Cualquier otro tipo recibe un 200 `{handled: false}`, para que el hub nunca reintente lo que esta app no conoce.
 
