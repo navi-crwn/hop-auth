@@ -171,7 +171,7 @@ HOP_TRUSTED_HOSTS=example.org,hub.example.org,link.example.org,bio.example.org
 
 ## ハブからのアカウントイベント
 
-アカウントに何かが起きると、ハブは `events` ケイパビリティを宣言したすべてのアプリに、`POST {app}/hop/events` と本文 `{id, type, at, data}` で通知します。リクエストはアプリのシークレットで署名され（HOP App Protocol v1: ヘッダー `X-HOP-App: helink`、`X-HOP-Timestamp`、`X-HOP-Nonce`、`X-HOP-Signature`）、応答が 2xx でない場合はバックオフしながら約 16 時間再試行します。種類は次のとおりです。
+アカウントに何かが起きると、ハブは `events` ケイパビリティを宣言したすべてのアプリに、`POST {app}/hop/events` と本文 `{id, type, at, data}` で通知します。リクエストはアプリのシークレットで署名され（HOP App Protocol v1: ヘッダー `X-HOP-App: helink`、`X-HOP-Timestamp`、`X-HOP-Nonce`、`X-HOP-Signature`）、応答が 2xx でない場合はバックオフしながら約 8 時間再試行します。種類は次のとおりです。
 
 | 種類 | 送信されるとき | このパッケージの組み込み動作 |
 | --- | --- | --- |

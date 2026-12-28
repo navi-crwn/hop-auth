@@ -171,7 +171,7 @@ HOP_TRUSTED_HOSTS=example.org,hub.example.org,link.example.org,bio.example.org
 
 ## Event akun dari hub
 
-Hub memberi tahu setiap aplikasi yang menyatakan kapabilitas `events` saat sesuatu terjadi pada sebuah akun, dengan `POST {app}/hop/events` dan body `{id, type, at, data}`. Hub menandatangani permintaan dengan secret aplikasi (HOP App Protocol v1: header `X-HOP-App: helink`, `X-HOP-Timestamp`, `X-HOP-Nonce`, `X-HOP-Signature`), dan mencoba ulang dengan backoff selama sekitar enam belas jam jika jawabannya bukan 2xx. Jenis-jenisnya:
+Hub memberi tahu setiap aplikasi yang menyatakan kapabilitas `events` saat sesuatu terjadi pada sebuah akun, dengan `POST {app}/hop/events` dan body `{id, type, at, data}`. Hub menandatangani permintaan dengan secret aplikasi (HOP App Protocol v1: header `X-HOP-App: helink`, `X-HOP-Timestamp`, `X-HOP-Nonce`, `X-HOP-Signature`), dan mencoba ulang dengan backoff selama sekitar delapan jam jika jawabannya bukan 2xx. Jenis-jenisnya:
 
 | Jenis | Dikirim saat | Bawaan di sini |
 | --- | --- | --- |

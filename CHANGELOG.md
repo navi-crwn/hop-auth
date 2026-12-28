@@ -24,6 +24,7 @@ All notable changes to `hop/auth` are listed here. The format follows [Keep a Ch
 ### Fixed
 
 - **API limits**: requests that arrive at the same time can no longer pass the limit together. The counters of the `file` and `database` cache stores were checked and raised without a lock.
+- README (and its 8 translations): the hub repeats an event for about eight hours, not sixteen.
 
 ## [0.2.0] - 2026-11-11
 

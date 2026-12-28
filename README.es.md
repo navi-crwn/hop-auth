@@ -171,7 +171,7 @@ HOP_TRUSTED_HOSTS=example.org,hub.example.org,link.example.org,bio.example.org
 
 ## Eventos de cuenta del hub
 
-El hub avisa a cada app que declara la capacidad `events` cuando algo le pasa a una cuenta, con `POST {app}/hop/events` y un cuerpo `{id, type, at, data}`. Firma la petición con el secreto de la app (HOP App Protocol v1: cabeceras `X-HOP-App: helink`, `X-HOP-Timestamp`, `X-HOP-Nonce`, `X-HOP-Signature`) y reintenta con backoff durante unas dieciséis horas si la respuesta no es un 2xx. Los tipos:
+El hub avisa a cada app que declara la capacidad `events` cuando algo le pasa a una cuenta, con `POST {app}/hop/events` y un cuerpo `{id, type, at, data}`. Firma la petición con el secreto de la app (HOP App Protocol v1: cabeceras `X-HOP-App: helink`, `X-HOP-Timestamp`, `X-HOP-Nonce`, `X-HOP-Signature`) y reintenta con backoff durante unas ocho horas si la respuesta no es un 2xx. Los tipos:
 
 | Tipo | Se envía cuando | Incluido aquí |
 | --- | --- | --- |

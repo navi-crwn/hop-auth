@@ -171,7 +171,7 @@ HOP_TRUSTED_HOSTS=example.org,hub.example.org,link.example.org,bio.example.org
 
 ## 来自 hub 的账号事件
 
-当某个账号发生变化时，hub 会通知每个声明了 `events` 能力的应用：发送 `POST {app}/hop/events`，请求体为 `{id, type, at, data}`。它用应用的密钥签名请求（HOP App Protocol v1：请求头 `X-HOP-App: helink`、`X-HOP-Timestamp`、`X-HOP-Nonce`、`X-HOP-Signature`），如果响应不是 2xx，会以退避方式重试约十六个小时。事件类型：
+当某个账号发生变化时，hub 会通知每个声明了 `events` 能力的应用：发送 `POST {app}/hop/events`，请求体为 `{id, type, at, data}`。它用应用的密钥签名请求（HOP App Protocol v1：请求头 `X-HOP-App: helink`、`X-HOP-Timestamp`、`X-HOP-Nonce`、`X-HOP-Signature`），如果响应不是 2xx，会以退避方式重试约八个小时。事件类型：
 
 | 类型 | 发送时机 | 本包内置行为 |
 | --- | --- | --- |

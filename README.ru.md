@@ -171,7 +171,7 @@ HOP_TRUSTED_HOSTS=example.org,hub.example.org,link.example.org,bio.example.org
 
 ## События учётных записей от хаба
 
-Хаб сообщает каждому приложению, которое объявляет возможность `events`, когда с учётной записью что-то происходит: отправляет `POST {app}/hop/events` с телом `{id, type, at, data}`. Он подписывает запрос секретом приложения (HOP App Protocol v1: заголовки `X-HOP-App: helink`, `X-HOP-Timestamp`, `X-HOP-Nonce`, `X-HOP-Signature`) и повторяет попытки с backoff около шестнадцати часов, если ответ не 2xx. Типы:
+Хаб сообщает каждому приложению, которое объявляет возможность `events`, когда с учётной записью что-то происходит: отправляет `POST {app}/hop/events` с телом `{id, type, at, data}`. Он подписывает запрос секретом приложения (HOP App Protocol v1: заголовки `X-HOP-App: helink`, `X-HOP-Timestamp`, `X-HOP-Nonce`, `X-HOP-Signature`) и повторяет попытки с backoff около восьми часов, если ответ не 2xx. Типы:
 
 | Тип | Когда отправляется | Что встроено здесь |
 | --- | --- | --- |
