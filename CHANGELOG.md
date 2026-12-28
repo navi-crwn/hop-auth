@@ -24,6 +24,8 @@ All notable changes to `hop/auth` are listed here. The format follows [Keep a Ch
 ### Fixed
 
 - **API limits**: requests that arrive at the same time can no longer pass the limit together. The counters of the `file` and `database` cache stores were checked and raised without a lock.
+- **Sign-out from the hub**: `session.revoked` no longer ends a sign-in that is newer than the event. The hub repeats an event for hours when an app is down, and a late one signed people out again.
+- **Sign-out from the hub**: an app that shares its database with the hub no longer ends the hub's own sessions. After a change of password or e-mail the window in which it was done was signed out as well. The hub marks its sessions with `SessionRevoker::OWNER_KEY`.
 - README (and its 8 translations): the hub repeats an event for about eight hours, not sixteen.
 
 ## [0.2.0] - 2026-11-11

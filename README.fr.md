@@ -175,7 +175,7 @@ Le hub prévient chaque app qui déclare la capacité `events` quand quelque cho
 
 | Type | Envoyé quand | Intégré ici |
 | --- | --- | --- |
-| `session.revoked` | la personne se déconnecte au hub, ou un admin met fin à ses sessions | Met fin ici à toutes les sessions de ce compte et fait tourner son `remember_token`. |
+| `session.revoked` | la personne se déconnecte au hub, ou un admin met fin à ses sessions | Met fin ici à toutes les sessions de ce compte et fait tourner son `remember_token`. Deux sortes restent : une session que le hub a confirmée après l'envoi de l'événement (une répétition peut arriver des heures plus tard) et les sessions du hub lui-même, si l'application partage sa table. |
 | `account.deleted` | le compte est supprimé | Met fin ici à toutes les sessions de ce compte. Supprimez les données propres à l'app avec votre propre handler. |
 | `account.status` | le statut change (`data.status` : `active`, `suspended`) | Rien. LinkHop et BioHop déconnectent déjà un compte suspendu à sa requête suivante ; ajoutez un handler si votre app a besoin de plus. |
 | `profile.updated` | le profil change | Rien. |

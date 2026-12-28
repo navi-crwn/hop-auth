@@ -175,7 +175,7 @@ O hub avisa cada app que declara a capacidade `events` quando algo acontece com 
 
 | Tipo | Enviado quando | Embutido aqui |
 | --- | --- | --- |
-| `session.revoked` | a pessoa faz logout no hub, ou um admin encerra as sessões dela | Encerra aqui todas as sessões dessa conta e rotaciona o `remember_token` dela. |
+| `session.revoked` | a pessoa faz logout no hub, ou um admin encerra as sessões dela | Encerra aqui todas as sessões dessa conta e rotaciona o `remember_token` dela. Dois tipos ficam: uma sessão que o hub confirmou depois de enviar o evento (uma repetição pode chegar horas depois) e as sessões do próprio hub, se o app compartilhar a tabela dele. |
 | `account.deleted` | a conta é excluída | Encerra aqui todas as sessões dessa conta. Exclua os dados próprios do app com um handler seu. |
 | `account.status` | o status muda (`data.status`: `active`, `suspended`) | Nada. LinkHop e BioHop já fazem o logout de uma conta suspensa na próxima requisição dela; adicione um handler se o seu app precisar de mais. |
 | `profile.updated` | o perfil muda | Nada. |

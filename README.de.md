@@ -175,7 +175,7 @@ Der Hub informiert jede App, die die Fähigkeit `events` angibt, wenn mit einem 
 
 | Typ | Gesendet, wenn | Hier eingebaut |
 | --- | --- | --- |
-| `session.revoked` | die Person sich am Hub abmeldet oder ein Admin ihre Sessions beendet | Beendet hier jede Session dieses Kontos und rotiert sein `remember_token`. |
+| `session.revoked` | die Person sich am Hub abmeldet oder ein Admin ihre Sessions beendet | Beendet hier jede Session dieses Kontos und rotiert sein `remember_token`. Zwei Arten bleiben: eine Session, die der Hub nach dem Senden des Ereignisses bestätigt hat (eine Wiederholung kann Stunden später eintreffen), und die eigenen Sessions des Hubs, wenn die App dieselbe Tabelle nutzt. |
 | `account.deleted` | das Konto gelöscht wird | Beendet hier jede Session dieses Kontos. Lösche die eigenen Daten der App mit einem eigenen Handler. |
 | `account.status` | sich der Status ändert (`data.status`: `active`, `suspended`) | Nichts. LinkHop und BioHop melden ein gesperrtes Konto bereits bei seiner nächsten Anfrage ab; füge einen Handler hinzu, wenn deine App mehr braucht. |
 | `profile.updated` | sich das Profil ändert | Nichts. |

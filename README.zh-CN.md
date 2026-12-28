@@ -175,7 +175,7 @@ HOP_TRUSTED_HOSTS=example.org,hub.example.org,link.example.org,bio.example.org
 
 | 类型 | 发送时机 | 本包内置行为 |
 | --- | --- | --- |
-| `session.revoked` | 用户在 hub 退出登录，或管理员结束其会话 | 结束该账号在本应用的所有会话，并轮换其 `remember_token`。 |
+| `session.revoked` | 用户在 hub 退出登录，或管理员结束其会话 | 结束该账号在本应用的所有会话，并轮换其 `remember_token`。有两类会保留：hub 在发送事件之后确认过的会话（重发可能在几小时后才到），以及应用与 hub 共用会话表时 hub 自己的会话。 |
 | `account.deleted` | 账号被删除 | 结束该账号在本应用的所有会话。应用自己的数据请用你自己的处理器删除。 |
 | `account.status` | 状态变化（`data.status`：`active`、`suspended`） | 无。LinkHop 和 BioHop 已会在已停用账号的下一个请求时让其退出登录；如果你的应用需要更多处理，请添加处理器。 |
 | `profile.updated` | 资料变化 | 无。 |

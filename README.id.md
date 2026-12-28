@@ -175,7 +175,7 @@ Hub memberi tahu setiap aplikasi yang menyatakan kapabilitas `events` saat sesua
 
 | Jenis | Dikirim saat | Bawaan di sini |
 | --- | --- | --- |
-| `session.revoked` | pengguna keluar di hub, atau admin mengakhiri sesinya | Mengakhiri setiap sesi akun itu di sini dan merotasi `remember_token`-nya. |
+| `session.revoked` | pengguna keluar di hub, atau admin mengakhiri sesinya | Mengakhiri setiap sesi akun itu di sini dan merotasi `remember_token`-nya. Dua jenis dibiarkan: sesi yang dipastikan hub sesudah kejadian itu dikirim (pengiriman ulang bisa tiba berjam-jam kemudian), dan sesi milik hub sendiri bila aplikasi memakai tabel yang sama. |
 | `account.deleted` | akun dihapus | Mengakhiri setiap sesi akun itu di sini. Hapus data milik aplikasi dengan handler Anda sendiri. |
 | `account.status` | status berubah (`data.status`: `active`, `suspended`) | Tidak ada. LinkHop dan BioHop sudah mengeluarkan akun yang ditangguhkan pada permintaan berikutnya; tambahkan handler jika aplikasi Anda butuh lebih. |
 | `profile.updated` | profil berubah | Tidak ada. |
